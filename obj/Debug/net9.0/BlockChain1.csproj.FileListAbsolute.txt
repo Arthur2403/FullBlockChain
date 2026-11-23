@@ -1,0 +1,15 @@
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\bin\Debug\net9.0\BlockChain1.exe
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\bin\Debug\net9.0\BlockChain1.deps.json
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\bin\Debug\net9.0\BlockChain1.runtimeconfig.json
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\bin\Debug\net9.0\BlockChain1.dll
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\bin\Debug\net9.0\BlockChain1.pdb
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\obj\Debug\net9.0\BlockChain1.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\obj\Debug\net9.0\BlockChain1.AssemblyInfoInputs.cache
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\obj\Debug\net9.0\BlockChain1.AssemblyInfo.cs
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\obj\Debug\net9.0\BlockChain1.csproj.CoreCompileInputs.cache
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\obj\Debug\net9.0\BlockChain1.sourcelink.json
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\obj\Debug\net9.0\BlockChain1.dll
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\obj\Debug\net9.0\refint\BlockChain1.dll
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\obj\Debug\net9.0\BlockChain1.pdb
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\obj\Debug\net9.0\BlockChain1.genruntimeconfig.cache
+C:\Users\38095\source\repos\BlockChain1\BlockChain1\obj\Debug\net9.0\ref\BlockChain1.dll

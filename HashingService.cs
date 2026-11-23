@@ -10,7 +10,7 @@ namespace BlockChain1
     {
         public string ComputeHash(Block block)
         {
-            var blockData = $"{block.Index}{block.TimeStamp}{block.Author}{block.Data}{block.PreviousHash}";
+            var blockData = $"{block.Index}{block.TimeStamp}{block.Author}{block.Data}{block.PreviousHash}{block.Nonce}{block.DifficultyAtMining}";
             return ComputeHash(blockData);
         }
         private string ComputeHash(string input)

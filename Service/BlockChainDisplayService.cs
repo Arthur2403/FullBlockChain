@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace BlockChain1
+namespace BlockChain1.Service
 {
     public class BlockChainDisplayService
     {
@@ -16,11 +16,15 @@ namespace BlockChain1
                 Console.WriteLine($"Index: {block.Index}");
                 Console.WriteLine($"Timestamp: {block.TimeStamp}");
                 Console.WriteLine($"Author: {block.Author}");
-                Console.WriteLine($"Data: {block.Data}");
                 Console.WriteLine($"Previous Hash: {block.PreviousHash}");
                 Console.WriteLine($"Hash: {block.Hash}");
                 Console.WriteLine($"Nonce: {block.Nonce}");
                 Console.WriteLine($"Mining duration: {block.MiningDuration} seconds");
+                Console.WriteLine($"Transaction: ");
+                foreach (var tx in block.Transactions)
+                {
+                    Console.WriteLine($" - {tx.ToString()}");
+                }
                 Console.WriteLine(new string('-', 50));
             }
         }

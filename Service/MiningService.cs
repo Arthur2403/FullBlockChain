@@ -1,4 +1,5 @@
-﻿using Microsoft.VisualBasic;
+﻿using BlockChain1.Models;
+using Microsoft.VisualBasic;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -6,7 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace BlockChain1
+namespace BlockChain1.Service
 {
     public class MiningService
     {

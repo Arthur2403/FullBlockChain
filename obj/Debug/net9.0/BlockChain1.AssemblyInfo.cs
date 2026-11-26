@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BlockChain1")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4cf3f5b1818d4a4485dc4cf8d537cb01bdc6928d")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+cd21841a0f919237a862af2c4fe5c8bdd4eb43fd")]
 [assembly: System.Reflection.AssemblyProductAttribute("BlockChain1")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BlockChain1")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

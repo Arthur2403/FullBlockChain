@@ -1,11 +1,12 @@
-﻿using System;
+﻿using BlockChain1.Models;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace BlockChain1
+namespace BlockChain1.Service
 {
     public class BlockChain
     {
@@ -14,6 +15,7 @@ namespace BlockChain1
 
         private readonly HashingService _hashingServise;
         private readonly MiningService _miningServise;
+        private readonly TransactionService _transactionServise;
 
         public readonly double _targetBlockTime = 3;
         public readonly int _adjustmentInterval = 2;
@@ -22,7 +24,8 @@ namespace BlockChain1
             Chain = new List<Block>();
             _hashingServise = new HashingService();
             _miningServise = new MiningService(_hashingServise);
-            this.Difficulty = difficulty;
+            _transactionServise = new TransactionService();
+            Difficulty = difficulty;
             AddGenesisBlock();
         }
         private void AddGenesisBlock()
@@ -32,24 +35,64 @@ namespace BlockChain1
                 Index = 0,
                 TimeStamp = DateTime.UtcNow,
                 Author = "",
-                Data = "",
+                Transactions = new List<Transaction>(),
                 PreviousHash = "0"
             };
             _miningServise.MineBLock(genesisBlock, 1);
 
             Chain.Add(genesisBlock);
         }
-        public void AddBlock(string data, string author)
+        public void AddBlock(List<Transaction> transactions, string author)
         {
+            if (transactions is null || transactions.Count == 0)
+            { 
+                Console.WriteLine("No transactions");
+                throw new ArgumentException("No transactions");
+            }
+            for (int i = 0; i < transactions.Count; i++)
+            {
+                var tx = transactions[i];
+
+                if (!_transactionServise.ValidateTransaction(tx).isValid)
+                {
+                    Console.WriteLine($"Invalid transaction {tx.ToString}");
+                    throw new ArgumentException($"Invalid transaction {tx.ToString}");
+                }
+
+                for (int j = 0; j < i; j++)
+                {
+                    if (transactions[j].Id == tx.Id)
+                    {
+                        Console.WriteLine($"Duplicate transaction Id inside the new block: {tx.Id}");
+                        throw new ArgumentException($"Duplicate transaction Id inside the new block: {tx.Id}");
+                    }
+                }
+
+                foreach (var block in Chain)
+                {
+                    if (block.Transactions is null) continue;
+
+                    foreach (var existingTx in block.Transactions)
+                    {
+                        if (existingTx.Id == tx.Id)
+                        {
+                            Console.WriteLine($"Transaction ID already exists in blockchain: {tx.Id}");
+                            throw new ArgumentException($"Transaction ID already exists in blockchain: {tx.Id}");
+                        }
+                    }
+                }
+            }
+            var transactionCopy = new List<Transaction>(transactions);
+
             var lastBlock = Chain[Chain.Count - 1];
             var newBlock = new Block
             {
                 Index = lastBlock.Index + 1,
                 TimeStamp = DateTime.UtcNow,
                 Author = author,
-                Data = data,
+                Transactions = transactions,
                 PreviousHash = lastBlock.Hash,
-                DifficultyAtMining = this.Difficulty,
+                DifficultyAtMining = Difficulty,
             };
             _miningServise.MineBLock(newBlock, newBlock.DifficultyAtMining);
             Chain.Add(newBlock);

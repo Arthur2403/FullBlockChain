@@ -1,30 +1,40 @@
-﻿using BlockChain1;
+﻿using BlockChain1.Service;
+using BlockChain1.Models;
 
+var blockChain = new BlockChain(1);
 var displayService = new BlockChainDisplayService();
+var transactionService = new TransactionService();
 
-var blockChain1 = new BlockChain(1);
-
-Console.WriteLine("Difficulty 1");
-blockChain1.AddBlock("Block 1 Data", "Author");
-blockChain1.AddBlock("Block 2 Data", "Author");
-blockChain1.AddBlock("Block 3 Data", "Author");
-
-blockChain1.AddBlock("Block 4 Data", "Author");
-blockChain1.AddBlock("Block 5 Data", "Author");
-blockChain1.AddBlock("Block 6 Data", "Author");
-
-blockChain1.AddBlock("Block 7 Data", "Author");
-blockChain1.AddBlock("Block 8 Data", "Author");
-blockChain1.AddBlock("Block 9 Data", "Author");
-
-blockChain1.Chain[2].Data = "Hacker";
-
-
-var report = blockChain1.FindFirstInvalidBlock();
-if(report != null)
+var listTransaction = new List<Transaction> 
 {
-    Console.WriteLine(report);
-    blockChain1.RepairChain(report.Index);
+    transactionService.CreateTransaction("Alice", "Bob", 10);
+    transactionService.CreateTransaction("Bob", "Charlie", 5);
+    transactionService.CreateTransaction("Charlie", "Dave", 2);
+};
+
+
+Console.WriteLine("Menu");
+var enter = Console.ReadLine();
+while (enter != "exit")
+{
+    if (enter == "addTr")
+    {
+        listTransaction.Add(transactionService.CreateTransaction("Eve", "Frank", 3));
+    }
+    else if (enter == "add")
+    {
+        blockChain.AddBlock(listTransaction, "Author");
+        Console.WriteLine("Block added.");
+    }
+    else if (enter == "display")
+    {
+        displayService.DisplayChain(blockChain);
+    }
+    else if(enter == "validate")
+    {
+        Console.WriteLine("Is valid: " + blockChain.IsChainValid());
+    }
+    Console.WriteLine("Menu");
+    enter = Console.ReadLine();
 }
-displayService.DisplayChain(blockChain1);
-displayService.DisplayDifficultyHistory(blockChain1);
+

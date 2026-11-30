@@ -9,9 +9,16 @@ namespace BlockChain1.Service
 {
     public class TransactionService
     {
-        public Transaction CreateTransaction(string from, string to, decimal amount)
+        private readonly WalletService _walletService;
+        public TransactionService()
         {
-            var tx = new Transaction(from, to, amount);
+            _walletService = new WalletService();
+        }
+        public Transaction CreateTransaction(Wallet sender, string to, decimal amount)
+        {
+            var tx = new Transaction(sender.Address, to, amount);
+            tx.SenderPublicKey = sender.PublicKey;
+            tx.Signatue = sender.Sign(tx.GetDataToSign());
             var validationResult = ValidateTransaction(tx);
 
             if (!validationResult.isValid)
@@ -23,6 +30,10 @@ namespace BlockChain1.Service
         }
         public (bool isValid, string errorMessage) ValidateTransaction(Transaction tx)
         {
+            if (tx.isCoinbase)
+            {
+                return (true, string.Empty);
+            }
             if (string.IsNullOrEmpty(tx.From))
             {
                 return (false, "Invalid sender address");
@@ -35,6 +46,14 @@ namespace BlockChain1.Service
             {
                 return (false, "Invalid transaction amount");
             }
+            if (tx.Signatue == null || tx.SenderPublicKey == null)
+            {
+                return (false, "Transaction must have a signature and sender public key");
+            }
+            if(!_walletService.VerifySignature(tx.GetDataToSign(), tx.Signatue, tx.SenderPublicKey)){
+                return (false, "Invalid signature");
+            }
+
 
             return (true, string.Empty);
         }

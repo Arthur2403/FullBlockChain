@@ -1,0 +1,13 @@
+[
+  {
+    "Index": 0,
+    "TimeStamp": "2023-01-01T00:00:00",
+    "Transactions": [],
+    "PreviousHash": "0",
+    "Hash": "036f0565e181436ef2647d808460f84f27fa5e21fe1a356eb2d04d1186031117",
+    "Nonce": 23,
+    "MerkleRoot": "",
+    "MiningDuration": 0.02468,
+    "DifficultyAtMining": 1
+  }
+]

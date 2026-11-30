@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using BlockChain1.Models;
 
 namespace BlockChain1.Service
 {
@@ -15,10 +16,10 @@ namespace BlockChain1.Service
             {
                 Console.WriteLine($"Index: {block.Index}");
                 Console.WriteLine($"Timestamp: {block.TimeStamp}");
-                Console.WriteLine($"Author: {block.Author}");
                 Console.WriteLine($"Previous Hash: {block.PreviousHash}");
                 Console.WriteLine($"Hash: {block.Hash}");
                 Console.WriteLine($"Nonce: {block.Nonce}");
+                Console.WriteLine($"Merkle Root: {block.MerkleRoot}");
                 Console.WriteLine($"Mining duration: {block.MiningDuration} seconds");
                 Console.WriteLine($"Transaction: ");
                 foreach (var tx in block.Transactions)
@@ -28,13 +29,33 @@ namespace BlockChain1.Service
                 Console.WriteLine(new string('-', 50));
             }
         }
-        public void DisplayDifficultyHistory(BlockChain blockChain)
+        public void DisplayMempool(Mempool mempool)
+        {
+            Console.WriteLine("Mempool: ");
+            foreach(var tx in mempool.PendingTransactions)
+            {
+                Console.WriteLine($" - {tx.ToRawString()}");
+            }
+            Console.WriteLine(new string('-', 50));
+        }
+        public void DisplayTransactionHistory(BlockChain blockChain, string address)
         {
             foreach (var block in blockChain.Chain)
             {
-                Console.WriteLine($"Difficulty: {block.DifficultyAtMining}");
-                Console.WriteLine($"Mining duration: {block.MiningDuration} seconds");
-                Console.WriteLine($"Attempts: {block.Nonce}");
+                foreach (var tx in block.Transactions)
+                {
+                    if (tx.From == address || tx.To == address)
+                    {
+                        Console.WriteLine($"Block {block.Index}: {tx.ToString()}");
+                    }
+                }
+            }
+            foreach (var tx in blockChain.Mempool.PendingTransactions)
+            {
+                if (tx.From == address || tx.To == address)
+                {
+                    Console.WriteLine($"Mempool: {tx.ToString()}");
+                }
             }
         }
     }

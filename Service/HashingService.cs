@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace BlockChain1.Service
 {
@@ -11,19 +10,47 @@ namespace BlockChain1.Service
     {
         public string ComputeHash(Block block)
         {
-            var transactionRawData = string.Concat(block.Transactions.Select(t=>t.ToRawString()));
-            var blockData = $"{block.Index}{block.TimeStamp}{block.Author}{transactionRawData}{block.PreviousHash}{block.Nonce}{block.DifficultyAtMining}";
+            var merkleRoot = ComputeMerkleRoot(block.Transactions);
+            var blockData = $"{block.Index}{block.TimeStamp:O}{merkleRoot}{block.PreviousHash}{block.Nonce}{block.DifficultyAtMining}";
             return ComputeHash(blockData);
         }
+
         private string ComputeHash(string input)
         {
-            using(var sha256 = System.Security.Cryptography.SHA256.Create())
+            using var sha256 = System.Security.Cryptography.SHA256.Create();
+            var bytes = Encoding.UTF8.GetBytes(input);
+            var hashBytes = sha256.ComputeHash(bytes);
+            return BitConverter.ToString(hashBytes).Replace("-", "").ToLower();
+        }
+
+        public string ComputeMerkleRoot(List<Transaction> transactions)
+        {
+            if (transactions == null || transactions.Count == 0)
             {
-                var bytes = Encoding.UTF8.GetBytes(input);
-                var hashBytes = sha256.ComputeHash(bytes);
-                return BitConverter.ToString(hashBytes).Replace("-", "").ToLower();
+                return string.Empty;
             }
 
+            var hashes = transactions.Select(t => ComputeHash(t.ToRawString())).ToList();
+
+            while (hashes.Count > 1)
+            {
+                var newHashes = new List<string>();
+                for (int i = 0; i < hashes.Count; i += 2)
+                {
+                    if (i + 1 < hashes.Count)
+                    {
+                        var combinedHashes = ComputeHash(hashes[i] + hashes[i + 1]);
+                        newHashes.Add(combinedHashes);
+                    }
+                    else
+                    {
+                        newHashes.Add(hashes[i]);
+                    }
+                }
+                hashes = newHashes;
+            }
+
+            return hashes[0];
         }
     }
 }

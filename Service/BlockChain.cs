@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using BlockChain1.Models;
 
 namespace BlockChain1.Service
@@ -16,7 +17,9 @@ namespace BlockChain1.Service
         private readonly TransactionService _transactionService;
 
         private const decimal minerReward = 50m;
+        private const int HalvingInterval = 5;
 
+        private readonly Dictionary<string, string> _referenceTxHashes = new Dictionary<string, string>();
         public Mempool Mempool { get; private set; } = new Mempool();
         public int _maxTransactionsPerBlock { get; private set; } = 3;
 
@@ -48,8 +51,21 @@ namespace BlockChain1.Service
             _miningServise.MineBLock(genesisBlock, 1);
 
             Chain.Add(genesisBlock);
+            RegisterBlockTransactionHashes(genesisBlock);
         }
+        public decimal GetCurrentReward()
+        {
+            int minedBlocksCount = Math.Max(0, Chain.Count);
+            int halvings = minedBlocksCount / HalvingInterval;
 
+            decimal reward = minerReward;
+            for (int i = 0; i < halvings; i++)
+            {
+                reward /= 2m;
+            }
+
+            return reward;
+        }
         public (Block data, bool success) MinePending(string minerAddress)
         {
             var batch = Mempool.Peek(_maxTransactionsPerBlock);
@@ -90,7 +106,8 @@ namespace BlockChain1.Service
             {
                 AdjustDifficulty();
             }
-
+            decimal reward = GetCurrentReward();
+            RegisterBlockTransactionHashes(newBlock);
             return (newBlock, true);
         }
 
@@ -108,7 +125,101 @@ namespace BlockChain1.Service
                 throw new ArgumentException(result.message);
             }
         }
+        public bool IsAlreadyInChain(string txId)
+        {
+            if (string.IsNullOrWhiteSpace(txId))
+            {
+                return false;
+            }
 
+            return Chain.Any(block => block.Transactions != null &&
+                                     block.Transactions.Any(tx => tx.Id == txId));
+        }
+
+        public void SubmitTransaction(Transaction transaction)
+        {
+            if (transaction == null)
+            {
+                throw new ArgumentException("Transaction cannot be null.");
+            }
+
+            if (IsAlreadyInChain(transaction.Id))
+            {
+                throw new ArgumentException($"Transaction '{transaction.Id}' is already in the blockchain.");
+            }
+
+            AddTransaction(transaction);
+        }
+        public void RegisterBlockTransactionHashes(Block block)
+        {
+            if (block?.Transactions == null)
+            {
+                return;
+            }
+
+            foreach (var tx in block.Transactions)
+            {
+                if (tx != null && !string.IsNullOrWhiteSpace(tx.Id) && !_referenceTxHashes.ContainsKey(tx.Id))
+                {
+                    _referenceTxHashes[tx.Id] = _hashingServise.GetTransactionHash(tx);
+                }
+            }
+        }
+
+        public List<CorruptedTransactionInfo> FindCorruptedTransactions()
+        {
+            var corrupted = new List<CorruptedTransactionInfo>();
+
+            if (Chain == null)
+            {
+                return corrupted;
+            }
+
+            foreach (var block in Chain)
+            {
+                if (block?.Transactions == null)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < block.Transactions.Count; i++)
+                {
+                    var tx = block.Transactions[i];
+                    if (tx == null || string.IsNullOrWhiteSpace(tx.Id))
+                    {
+                        continue;
+                    }
+
+                    if (!_referenceTxHashes.TryGetValue(tx.Id, out var originalHash))
+                    {
+                        continue;
+                    }
+
+                    var currentHash = _hashingServise.GetTransactionHash(tx);
+                    if (!string.Equals(currentHash, originalHash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        corrupted.Add(new CorruptedTransactionInfo
+                        {
+                            TransactionId = tx.Id,
+                            PositionInBlock = i,
+                            OriginalHash = originalHash,
+                            CurrentHash = currentHash
+                        });
+                    }
+                }
+            }
+
+            return corrupted;
+        }
+        public Block? GetBlockByIndex(int index)
+        {
+            if (Chain == null || index < 0)
+            {
+                return null;
+            }
+
+            return Chain.FirstOrDefault(b => b != null && b.Index == index);
+        }
         public bool IsChainValid(List<Block> chain)
         {
             if (chain == null || chain.Count == 0)
@@ -333,6 +444,241 @@ namespace BlockChain1.Service
             Difficulty = Math.Max(1, lastBlock.DifficultyAtMining > 0 ? lastBlock.DifficultyAtMining : Difficulty);
             Mempool.RemoveTransaction(Mempool.PendingTransactions.ToList());
             return true;
+        }
+        public ChainDiagnosticResult FindFirstInvalidBlock(List<Block>? targetChain = null)
+        {
+            var chainToCheck = targetChain ?? Chain;
+
+            if (chainToCheck == null || chainToCheck.Count == 0)
+            {
+                return new ChainDiagnosticResult
+                {
+                    IsValid = false,
+                    BlockIndex = null,
+                    Reason = "Chain is empty or not initialized."
+                };
+            }
+
+            for (int i = 0; i < chainToCheck.Count; i++)
+            {
+                var currentBlock = chainToCheck[i];
+                if (currentBlock == null)
+                {
+                    return new ChainDiagnosticResult
+                    {
+                        IsValid = false,
+                        BlockIndex = i,
+                        Reason = "Block is null."
+                    };
+                }
+
+                if (i == 0 || currentBlock.Index == 0)
+                {
+                    if (currentBlock.Index != 0)
+                    {
+                        return new ChainDiagnosticResult
+                        {
+                            IsValid = false,
+                            BlockIndex = currentBlock.Index,
+                            Reason = "Invalid genesis block index (expected 0)."
+                        };
+                    }
+
+                    if (currentBlock.Transactions == null || currentBlock.Transactions.Count != 0)
+                    {
+                        return new ChainDiagnosticResult
+                        {
+                            IsValid = false,
+                            BlockIndex = currentBlock.Index,
+                            Reason = "Genesis block must not contain transactions."
+                        };
+                    }
+
+                    if (currentBlock.DifficultyAtMining != 1)
+                    {
+                        return new ChainDiagnosticResult
+                        {
+                            IsValid = false,
+                            BlockIndex = currentBlock.Index,
+                            Reason = "Invalid genesis block mining difficulty (expected 1)."
+                        };
+                    }
+
+                    var expectedGenesisHash = _hashingServise.ComputeHash(currentBlock);
+                    if (currentBlock.Hash != expectedGenesisHash)
+                    {
+                        return new ChainDiagnosticResult
+                        {
+                            IsValid = false,
+                            BlockIndex = currentBlock.Index,
+                            Reason = "Genesis block hash is corrupted."
+                        };
+                    }
+
+                    continue;
+                }
+
+                var previousBlock = chainToCheck[i - 1];
+
+                if (currentBlock.PreviousHash != previousBlock.Hash)
+                {
+                    return new ChainDiagnosticResult
+                    {
+                        IsValid = false,
+                        BlockIndex = currentBlock.Index,
+                        Reason = $"Broken link to previous block (PreviousHash does not match Hash of block #{previousBlock.Index})."
+                    };
+                }
+
+                if (currentBlock.Transactions == null || currentBlock.Transactions.Count == 0)
+                {
+                    return new ChainDiagnosticResult
+                    {
+                        IsValid = false,
+                        BlockIndex = currentBlock.Index,
+                        Reason = "Block contains no transactions."
+                    };
+                }
+
+                if (currentBlock.Transactions.Count > _maxTransactionsPerBlock)
+                {
+                    return new ChainDiagnosticResult
+                    {
+                        IsValid = false,
+                        BlockIndex = currentBlock.Index,
+                        Reason = $"Exceeded maximum transactions per block ({currentBlock.Transactions.Count} > {_maxTransactionsPerBlock})."
+                    };
+                }
+
+                var expectedMerkleRoot = _hashingServise.ComputeMerkleRoot(currentBlock.Transactions);
+                if (currentBlock.MerkleRoot != expectedMerkleRoot)
+                {
+                    return new ChainDiagnosticResult
+                    {
+                        IsValid = false,
+                        BlockIndex = currentBlock.Index,
+                        Reason = "MerkleRoot does not match current block transactions."
+                    };
+                }
+
+                var reqDiff = currentBlock.DifficultyAtMining > 0 ? currentBlock.DifficultyAtMining : Difficulty;
+                var prefix = new string('0', reqDiff);
+                if (string.IsNullOrEmpty(currentBlock.Hash) ||
+                    currentBlock.Hash.Length < reqDiff ||
+                    !currentBlock.Hash.StartsWith(prefix))
+                {
+                    return new ChainDiagnosticResult
+                    {
+                        IsValid = false,
+                        BlockIndex = currentBlock.Index,
+                        Reason = $"Block hash does not satisfy difficulty requirement ({reqDiff} leading zeros required)."
+                    };
+                }
+
+                var expectedBlockHash = _hashingServise.ComputeHash(currentBlock);
+                if (currentBlock.Hash != expectedBlockHash)
+                {
+                    return new ChainDiagnosticResult
+                    {
+                        IsValid = false,
+                        BlockIndex = currentBlock.Index,
+                        Reason = "Block hash is corrupted."
+                    };
+                }
+
+                var rewardTransaction = currentBlock.Transactions.FirstOrDefault();
+                if (rewardTransaction == null ||
+                    !rewardTransaction.isCoinbase ||
+                    rewardTransaction.Amount != minerReward ||
+                    rewardTransaction.From != "Coinbase" ||
+                    string.IsNullOrWhiteSpace(rewardTransaction.To))
+                {
+                    return new ChainDiagnosticResult
+                    {
+                        IsValid = false,
+                        BlockIndex = currentBlock.Index,
+                        TransactionId = rewardTransaction?.Id,
+                        Reason = "Invalid coinbase reward transaction."
+                    };
+                }
+
+                var historySlice = chainToCheck.Take(i).ToList();
+                var existingIds = historySlice.SelectMany(b => b.Transactions ?? Enumerable.Empty<Transaction>())
+                                              .Select(t => t.Id)
+                                              .ToHashSet();
+                var acceptedInBlock = new List<Transaction>();
+
+                foreach (var tx in currentBlock.Transactions)
+                {
+                    if (tx == rewardTransaction)
+                    {
+                        continue;
+                    }
+
+                    if (tx == null)
+                    {
+                        return new ChainDiagnosticResult
+                        {
+                            IsValid = false,
+                            BlockIndex = currentBlock.Index,
+                            Reason = "Block contains a null transaction."
+                        };
+                    }
+
+                    if (tx.isCoinbase)
+                    {
+                        return new ChainDiagnosticResult
+                        {
+                            IsValid = false,
+                            BlockIndex = currentBlock.Index,
+                            TransactionId = tx.Id,
+                            Reason = "Unexpected coinbase transaction inside block."
+                        };
+                    }
+
+                    if (existingIds.Contains(tx.Id) || acceptedInBlock.Any(t => t.Id == tx.Id))
+                    {
+                        return new ChainDiagnosticResult
+                        {
+                            IsValid = false,
+                            BlockIndex = currentBlock.Index,
+                            TransactionId = tx.Id,
+                            Reason = "Duplicate transaction ID."
+                        };
+                    }
+
+                    var validationResult = _transactionService.ValidateTransaction(tx);
+                    if (!validationResult.isValid)
+                    {
+                        return new ChainDiagnosticResult
+                        {
+                            IsValid = false,
+                            BlockIndex = currentBlock.Index,
+                            TransactionId = tx.Id,
+                            Reason = "Transaction failed validation."
+                        };
+                    }
+
+                    if (!_balanceService.HasSufficientBalance(tx.From, tx.Amount, historySlice, acceptedInBlock))
+                    {
+                        return new ChainDiagnosticResult
+                        {
+                            IsValid = false,
+                            BlockIndex = currentBlock.Index,
+                            TransactionId = tx.Id,
+                            Reason = $"Insufficient balance for sender '{tx.From}'."
+                        };
+                    }
+
+                    acceptedInBlock.Add(tx);
+                }
+            }
+
+            return new ChainDiagnosticResult
+            {
+                IsValid = true,
+                Reason = "Chain validation passed."
+            };
         }
     }
 }

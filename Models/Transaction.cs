@@ -14,7 +14,7 @@ namespace BlockChain1.Models
         public decimal Amount { get; set; }
         public string To { get; set; }
         public byte[] SenderPublicKey { get; set; }
-        public byte[]? Signatue { get; set; }
+        public byte[]? Signature { get; set; }
         public DateTime TimeStamp { get; set; }
         public bool isCoinbase { get; set; }
         public Transaction(string from, string to, decimal amount) 

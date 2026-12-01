@@ -228,6 +228,89 @@ namespace BlockChain1.Service
                 }
             }
         }
+        public async Task BroadcastBlockByIndexAsync(int index)
+        {
+            Block? block;
+            lock (chain)
+            {
+                block = chain.GetBlockByIndex(index);
+            }
+
+            if (block == null)
+            {
+                Console.WriteLine($"Block with index {index} was not found in local chain.");
+                return;
+            }
+
+            Console.WriteLine($"Re-broadcasting block #{block.Index}...");
+            await BroadcastBlock(block);
+        }
+
+        public async Task RequestBlockByIndexAsync(int index)
+        {
+            List<(string ip, int port)> targets;
+            lock (connectedPeers)
+            {
+                targets = new List<(string ip, int port)>(connectedPeers);
+            }
+
+            foreach (var peer in targets)
+            {
+                try
+                {
+                    using var tcpClient = new TcpClient();
+                    await tcpClient.ConnectAsync(peer.ip, peer.port);
+
+                    using var networkStream = tcpClient.GetStream();
+                    using var writer = new StreamWriter(networkStream, Encoding.UTF8, leaveOpen: true)
+                    {
+                        AutoFlush = true
+                    };
+                    using var reader = new StreamReader(networkStream, Encoding.UTF8, leaveOpen: true);
+
+                    var requestMessage = new NetworkMessage
+                    {
+                        Type = "GET_BLOCK",
+                        Data = JsonSerializer.SerializeToElement(index)
+                    };
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(requestMessage));
+
+                    var jsonResponse = await reader.ReadLineAsync();
+                    if (jsonResponse == null)
+                    {
+                        continue;
+                    }
+
+                    var responseMessage = JsonSerializer.Deserialize<NetworkMessage>(jsonResponse);
+                    if (responseMessage?.Type == "BLOCK")
+                    {
+                        var receivedBlock = responseMessage.Data.Deserialize<Block>();
+                        if (receivedBlock != null)
+                        {
+                            bool added = false;
+                            lock (chain)
+                            {
+                                added = chain.TryAddBlock(receivedBlock);
+                                if (added)
+                                {
+                                    chain.RegisterBlockTransactionHashes(receivedBlock);
+                                }
+                            }
+
+                            if (added)
+                            {
+                                Console.WriteLine($"Recovered and added block #{receivedBlock.Index} from {peer.ip}:{peer.port}");
+                                return;
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Error requesting block #{index} from {peer.ip}:{peer.port}. Error: {ex.Message}");
+                }
+            }
+        }
 
         public async Task SyncChainAsync()
         {
@@ -276,6 +359,13 @@ namespace BlockChain1.Service
                         lock (chain)
                         {
                             replaced = chain.TryReplaceChain(receivedChain);
+                            if (replaced)
+                            {
+                                foreach (var block in chain.Chain)
+                                {
+                                    chain.RegisterBlockTransactionHashes(block);
+                                }
+                            }
                         }
 
                         Console.WriteLine(replaced
@@ -487,6 +577,53 @@ namespace BlockChain1.Service
                         lock (chain)
                         {
                             added = chain.TryAddBlock(block);
+                            if (added)
+                            {
+                                chain.RegisterBlockTransactionHashes(block);
+                            }
+                        }
+
+                        if (!added)
+                        {
+                            while (true)
+                            {
+                                int? missingIndex = null;
+                                lock (chain)
+                                {
+                                    var lastBlock = chain.Chain.LastOrDefault();
+                                    if (lastBlock != null && block.Index > lastBlock.Index + 1)
+                                    {
+                                        missingIndex = lastBlock.Index + 1;
+                                    }
+                                }
+
+                                if (!missingIndex.HasValue)
+                                {
+                                    break;
+                                }
+
+                                await RequestBlockByIndexAsync(missingIndex.Value);
+
+                                bool recovered;
+                                lock (chain)
+                                {
+                                    recovered = chain.GetBlockByIndex(missingIndex.Value) != null;
+                                }
+
+                                if (!recovered)
+                                {
+                                    break;
+                                }
+                            }
+
+                            lock (chain)
+                            {
+                                added = chain.TryAddBlock(block);
+                                if (added)
+                                {
+                                    chain.RegisterBlockTransactionHashes(block);
+                                }
+                            }
                         }
                     }
 
@@ -536,7 +673,33 @@ namespace BlockChain1.Service
                         await writer.WriteLineAsync(JsonSerializer.Serialize(mempoolMessage));
                     }
                     break;
+                case "GET_BLOCK":
+                    int requestedIndex = -1;
+                    if (message.Data.ValueKind == JsonValueKind.Number)
+                    {
+                        message.Data.TryGetInt32(out requestedIndex);
+                    }
 
+                    Block? requestedBlock;
+                    lock (chain)
+                    {
+                        requestedBlock = chain.GetBlockByIndex(requestedIndex);
+                    }
+
+                    var blockResponse = new NetworkMessage
+                    {
+                        Type = requestedBlock != null ? "BLOCK" : "BLOCK_NOT_FOUND",
+                        Data = JsonSerializer.SerializeToElement(requestedBlock)
+                    };
+
+                    using (var writer = new StreamWriter(networkStream, Encoding.UTF8, leaveOpen: true)
+                    {
+                        AutoFlush = true
+                    })
+                    {
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(blockResponse));
+                    }
+                    break;
                 default:
                     Console.WriteLine($"Unknown message type: {message.Type}");
                     break;

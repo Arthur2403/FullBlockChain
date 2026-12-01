@@ -18,7 +18,7 @@ namespace BlockChain1.Service
         {
             var tx = new Transaction(sender.Address, to, amount);
             tx.SenderPublicKey = sender.PublicKey;
-            tx.Signatue = sender.Sign(tx.GetDataToSign());
+            tx.Signature = sender.Sign(tx.GetDataToSign());
             var validationResult = ValidateTransaction(tx);
 
             if (!validationResult.isValid)
@@ -46,7 +46,7 @@ namespace BlockChain1.Service
             {
                 return (false, "Invalid transaction amount");
             }
-            if (tx.Signatue == null || tx.SenderPublicKey == null)
+            if (tx.Signature == null || tx.SenderPublicKey == null)
             {
                 return (false, "Transaction must have a signature and sender public key");
             }

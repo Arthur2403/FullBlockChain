@@ -58,5 +58,45 @@ namespace BlockChain1.Service
                 }
             }
         }
+        public void DisplayCorruptedTransactions(List<CorruptedTransactionInfo> corrupted)
+        {
+            if (corrupted == null || corrupted.Count == 0)
+            {
+                Console.WriteLine("No corrupted transactions found.");
+                return;
+            }
+
+            foreach (var item in corrupted)
+            {
+                Console.WriteLine(
+                    $"Id: {item.TransactionId} | Position in block: {item.PositionInBlock} | " +
+                    $"Original Hash: {item.OriginalHash} | Current Hash: {item.CurrentHash}");
+            }
+        }
+        public void DisplayChainDiagnostic(ChainDiagnosticResult result)
+        {
+            if (result == null)
+            {
+                Console.WriteLine("Diagnostic result is unavailable.");
+                return;
+            }
+
+            if (result.IsValid)
+            {
+                Console.WriteLine("Chain validation passed: no errors found.");
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(result.TransactionId))
+            {
+                Console.WriteLine(
+                    $"First invalid block: #{result.BlockIndex} | Transaction ID: {result.TransactionId} | Reason: {result.Reason}");
+            }
+            else
+            {
+                Console.WriteLine(
+                    $"First invalid block: #{result.BlockIndex} | Reason: {result.Reason}");
+            }
+        }
     }
 }

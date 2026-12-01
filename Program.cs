@@ -10,6 +10,7 @@ var displayService = new BlockChainDisplayService();
 var transactionService = new TransactionService();
 var walletService = new WalletService();
 var balanceService = new BalanceService();
+var auditService = new TransactionAuditService(transactionService, balanceService);
 var storageService = new ChainStorageService(port);
 var p2pService = new P2pService(blockChain, port);
 
@@ -66,6 +67,10 @@ do
     Console.WriteLine("9. Select active wallet");
     Console.WriteLine("10. Transaction history");
     Console.WriteLine("11. Display Peers");
+    Console.WriteLine("12. Check transaction by Id");
+    Console.WriteLine("13. Transaction audit report");
+    Console.WriteLine("14. Corrupted transactions");
+    Console.WriteLine("15. Chain diagnostic");
     enter = Console.ReadLine();
 
     switch (enter)
@@ -82,13 +87,16 @@ do
                 var transaction = transactionService.CreateTransaction(activeWallet, toAddress!, amount);
                 lock (blockChain)
                 {
-                    blockChain.AddTransaction(transaction);
+                    blockChain.Mempool.RemoveExpiredTransactions();
+                    blockChain.SubmitTransaction(transaction);
                 }
+                auditService.RecordAccepted();
                 Console.WriteLine("Transaction added successfully");
                 await p2pService.BroadcastTransaction(transaction);
             }
             catch (Exception ex)
             {
+                auditService.RecordRejected();
                 Console.WriteLine($"Error: {ex.Message}");
             }
             break;
@@ -98,6 +106,7 @@ do
                 (Block data, bool success) result;
                 lock (blockChain)
                 {
+                    blockChain.Mempool.RemoveExpiredTransactions();
                     result = blockChain.MinePending(activeWallet.Address);
                     if (result.success)
                     {
@@ -129,12 +138,18 @@ do
             Console.WriteLine($"{activeWallet.Name} balance: {confirmed} (available: {available})");
             break;
         case "6":
-            displayService.DisplayMempool(blockChain.Mempool);
+            lock (blockChain)
+            {
+                blockChain.Mempool.RemoveExpiredTransactions();
+                displayService.DisplayMempool(blockChain.Mempool);
+            }
             break;
+
         case "7":
             await p2pService.SyncChainAsync();
             lock (blockChain)
             {
+                blockChain.Mempool.RemoveExpiredTransactions();
                 storageService.SaveChain(blockChain.Chain);
             }
             break;
@@ -172,6 +187,51 @@ do
             foreach (var peer in p2pService.Peers)
             {
                 Console.WriteLine($"{peer.ip}:{peer.port}");
+            }
+            break;
+        case "12":
+            Console.WriteLine("Enter transaction Id:");
+            var txId = Console.ReadLine() ?? string.Empty;
+            (bool isValid, string reason) checkResult;
+            lock (blockChain)
+            {
+                checkResult = auditService.ValidateTransactionById(txId, blockChain);
+            }
+            Console.WriteLine(checkResult.isValid
+                ? $"Result: Valid ({checkResult.reason})"
+                : $"Result: Invalid. Reason: {checkResult.reason}");
+            break;
+
+        case "13":
+            Console.WriteLine($"Checked transactions: {auditService.CheckedCount}");
+            Console.WriteLine($"Accepted transactions: {auditService.AcceptedCount}");
+            Console.WriteLine($"Rejected transactions: {auditService.RejectedCount}");
+            break;
+        case "14":
+            List<CorruptedTransactionInfo> corrupted;
+            lock (blockChain)
+            {
+                corrupted = blockChain.FindCorruptedTransactions();
+            }
+            displayService.DisplayCorruptedTransactions(corrupted);
+            break;
+        case "15":
+            ChainDiagnosticResult diagnostic;
+            lock (blockChain)
+            {
+                diagnostic = blockChain.FindFirstInvalidBlock();
+            }
+            displayService.DisplayChainDiagnostic(diagnostic);
+            break;
+        case "16":
+            Console.Write("Enter block index to re-broadcast: ");
+            if (int.TryParse(Console.ReadLine(), out int blockIndex))
+            {
+                await p2pService.BroadcastBlockByIndexAsync(blockIndex);
+            }
+            else
+            {
+                Console.WriteLine("Invalid block index.");
             }
             break;
         case "exit":
